@@ -145,11 +145,11 @@
     <section class="thread">
       <h2>Комментарии</h2>
       <div id="comments">
-        {% for c in ticket.comments.all %}
+        {% for c in comments %}
           {% include "tickets/_comment.html" %}
         {% endfor %}
       </div>
-      {% if not ticket.comments.all %}
+      {% if not comments %}
         <p id="no-comments" class="muted">Комментариев пока нет. Напишите первый, если нужно что-то уточнить.</p>
       {% endif %}
 
@@ -181,6 +181,23 @@
         headers: { "X-Requested-With": "XMLHttpRequest" },
         body: new FormData(form),
       });
+      if (response.redirected || response.status === 401) {
+        errorBox.textContent = "Сессия истекла. Обновите страницу и войдите снова.";
+        return;
+      }
+      if (response.status === 403) {
+        errorBox.textContent = "Нет доступа для отправки комментария.";
+        return;
+      }
+      if (response.status >= 500) {
+        errorBox.textContent = "Ошибка сервера. Попробуйте позже.";
+        return;
+      }
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        errorBox.textContent = "Не удалось обработать ответ сервера. Обновите страницу.";
+        return;
+      }
       const data = await response.json();
       if (data.ok) {
         const empty = document.getElementById("no-comments");

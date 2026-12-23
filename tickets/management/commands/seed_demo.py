@@ -106,8 +106,12 @@ class Command(BaseCommand):
                 ticket.change_status(S.REJECTED, dispatcher, "Не относится к нашей службе")
                 continue
             if stage >= 1:
-                ticket.assignee = executor
-                ticket.change_status(S.ASSIGNED, dispatcher, f"Назначен исполнитель: {executor.username}")
+                ticket.change_status(
+                    S.ASSIGNED,
+                    dispatcher,
+                    f"Назначен исполнитель: {executor.username}",
+                    extra_updates={"assignee": executor},
+                )
             if stage >= 2:
                 ticket.change_status(S.IN_PROGRESS, executor, "Взята в работу")
             if stage >= 3:

@@ -71,6 +71,7 @@ class Ticket(models.Model):
 
     title = models.CharField("Тема", max_length=200)
     description = models.TextField("Описание")
+    search_text = models.TextField(blank=True, editable=False)
     location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="tickets", verbose_name="Кабинет")
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="tickets", verbose_name="Категория")
     priority = models.CharField("Приоритет", max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
@@ -97,11 +98,15 @@ class Ticket(models.Model):
             ),
         ]
 
+    def save(self, *args, **kwargs):
+        self.search_text = f"{self.title} {self.description}".casefold()
+        super().save(*args, **kwargs)
+
     def can_change_status_to(self, new_status):
         return new_status in self.ALLOWED_TRANSITIONS.get(self.status, [])
 
-    def change_status(self, new_status, actor, note=""):
-        """Единственное место, где меняется статус: проверка, resolved_at и история."""
+    def change_status(self, new_status, actor, note="", extra_updates=None):
+        """Единственное место, где меняется статус: атомарно, проверка, resolved_at и история."""
         if not self.can_change_status_to(new_status):
             raise ValidationError("Такой переход статуса не разрешён.")
         note = note.strip()
@@ -111,12 +116,20 @@ class Ticket(models.Model):
 
         with transaction.atomic():
             old_status = self.status
-            self.status = new_status
+            updates = {"status": new_status, "updated_at": timezone.now()}
             if new_status == self.Status.RESOLVED:
-                self.resolved_at = timezone.now()
+                updates["resolved_at"] = timezone.now()
             elif reopening:
-                self.resolved_at = None
-            self.save()
+                updates["resolved_at"] = None
+            if extra_updates:
+                updates.update(extra_updates)
+
+            updated = Ticket.objects.filter(pk=self.pk, status=old_status).update(**updates)
+            if not updated:
+                raise ValidationError("Статус заявки уже изменён. Обновите страницу.")
+
+            for field, value in updates.items():
+                setattr(self, field, value)
             TicketHistory.objects.create(
                 ticket=self, actor=actor, old_status=old_status, new_status=new_status, note=note
             )

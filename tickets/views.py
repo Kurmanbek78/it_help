@@ -5,6 +5,8 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -40,9 +42,9 @@ def is_assigned_executor(user, ticket):
     return user.role == Role.EXECUTOR and ticket.assignee_id == user.id
 
 
-def do_transition(request, ticket, new_status, note="", ok_message="Статус обновлён."):
+def do_transition(request, ticket, new_status, note="", ok_message="Статус обновлён.", extra_updates=None):
     try:
-        ticket.change_status(new_status, request.user, note)
+        ticket.change_status(new_status, request.user, note, extra_updates=extra_updates)
     except ValidationError as e:
         messages.error(request, e.messages[0])
         return False
@@ -125,11 +127,10 @@ def ticket_list(request):
     if assignee.isdigit():
         tickets = tickets.filter(assignee_id=assignee)
     if q:
-        from django.db.models import Q
-
-        condition = Q(title__icontains=q) | Q(description__icontains=q)
-        if q.isdigit():
-            condition |= Q(pk=int(q))
+        condition = Q(search_text__contains=q.casefold())
+        num = q.lstrip("#№").strip()
+        if num.isdigit():
+            condition |= Q(pk=int(num))
         tickets = tickets.filter(condition)
 
     page = Paginator(tickets, 10).get_page(get.get("page"))
@@ -155,14 +156,15 @@ def ticket_create(request):
     if request.method == "POST":
         form = TicketForm(request.POST, request.FILES)
         if form.is_valid():
-            ticket = form.save(commit=False)
-            ticket.author = request.user
-            ticket.save()
-            for photo in form.cleaned_data["photos"]:
-                Attachment.objects.create(ticket=ticket, file=photo)
-            TicketHistory.objects.create(
-                ticket=ticket, actor=request.user, old_status="", new_status=Status.NEW, note="Заявка создана"
-            )
+            with transaction.atomic():
+                ticket = form.save(commit=False)
+                ticket.author = request.user
+                ticket.save()
+                for photo in form.cleaned_data["photos"]:
+                    Attachment.objects.create(ticket=ticket, file=photo)
+                TicketHistory.objects.create(
+                    ticket=ticket, actor=request.user, old_status="", new_status=Status.NEW, note="Заявка создана"
+                )
             messages.success(request, f"Заявка №{ticket.pk} создана.")
             return redirect("ticket_detail", pk=ticket.pk)
     else:
@@ -184,6 +186,7 @@ def ticket_detail(request, pk):
         "assign_form": AssignForm(initial={"priority": ticket.priority}),
         "note_form": NoteForm(),
         "attachments": ticket.attachments.all(),
+        "comments": ticket.comments.select_related("author"),
         "history": ticket.history.select_related("actor"),
         "can_assign": is_dispatcher and ticket.status == Status.NEW,
         "can_reject": is_dispatcher and ticket.status in (Status.NEW, Status.ASSIGNED),
@@ -231,9 +234,14 @@ def ticket_assign(request, pk):
     form = AssignForm(request.POST)
     if form.is_valid():
         assignee = form.cleaned_data["assignee"]
-        ticket.assignee = assignee
-        ticket.priority = form.cleaned_data["priority"]
-        do_transition(request, ticket, Status.ASSIGNED, f"Назначен исполнитель: {assignee.username}", "Исполнитель назначен.")
+        do_transition(
+            request,
+            ticket,
+            Status.ASSIGNED,
+            f"Назначен исполнитель: {assignee.username}",
+            "Исполнитель назначен.",
+            extra_updates={"assignee": assignee, "priority": form.cleaned_data["priority"]},
+        )
     else:
         messages.error(request, "Выберите исполнителя и приоритет.")
     return redirect("ticket_detail", pk=ticket.pk)
