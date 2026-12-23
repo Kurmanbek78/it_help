@@ -34,6 +34,7 @@
         {% if user.is_superuser %}
           <a class="menu__link" href="{% url 'admin:index' %}">Справочники</a>
         {% endif %}
+        <a class="menu__link{% if name == 'profile' %} is-active{% endif %}" href="{% url 'profile' %}">Профиль</a>
       {% else %}
         <a class="menu__link" href="{% url 'login' %}">Войти</a>
         <a class="menu__link menu__cta" href="{% url 'register' %}">Регистрация</a>

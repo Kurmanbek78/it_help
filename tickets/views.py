@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 
-from .forms import AssignForm, CommentForm, NoteForm, RegisterForm, TicketForm
+from .forms import AssignForm, CommentForm, NoteForm, ProfileForm, RegisterForm, TicketForm
 from .models import Attachment, Category, Location, Ticket, TicketHistory, User
 
 Role = User.Role
@@ -71,6 +71,33 @@ def register(request):
     else:
         form = RegisterForm()
     return render(request, "registration/register.html", {"form": form})
+
+
+@login_required
+def profile(request):
+    user = request.user
+    if request.method == "POST":
+        form = ProfileForm(request.POST, instance=user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Профиль обновлён.")
+            return redirect("profile")
+    else:
+        form = ProfileForm(instance=user)
+
+    if user.role == Role.APPLICANT:
+        tickets_label = "Создано заявок"
+    elif user.role == Role.EXECUTOR:
+        tickets_label = "Назначено задач"
+    else:
+        tickets_label = "Всего заявок в системе"
+
+    context = {
+        "form": form,
+        "tickets_label": tickets_label,
+        "tickets_count": visible_tickets(user).count(),
+    }
+    return render(request, "tickets/profile.html", context)
 
 
 # ---------- заявки ----------
@@ -146,25 +173,6 @@ def ticket_create(request):
 @login_required
 def ticket_detail(request, pk):
     ticket = get_ticket_or_403(request.user, pk)
-    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
-
-    if request.method == "POST":
-        form = CommentForm(request.POST)
-        if form.is_valid():
-            comment = form.save(commit=False)
-            comment.ticket = ticket
-            comment.author = request.user
-            comment.save()
-            if is_ajax:
-                html = render_to_string("tickets/_comment.html", {"c": comment}, request=request)
-                return JsonResponse({"ok": True, "html": html})
-            return redirect("ticket_detail", pk=ticket.pk)
-        if is_ajax:
-            error = form.errors["text"][0] if "text" in form.errors else "Проверьте текст комментария."
-            return JsonResponse({"ok": False, "error": error}, status=400)
-    else:
-        form = CommentForm()
-
     user = request.user
     is_author = ticket.author_id == user.id
     is_dispatcher = user.role == Role.DISPATCHER
@@ -172,7 +180,7 @@ def ticket_detail(request, pk):
 
     context = {
         "ticket": ticket,
-        "form": form,
+        "form": CommentForm(),
         "assign_form": AssignForm(initial={"priority": ticket.priority}),
         "note_form": NoteForm(),
         "attachments": ticket.attachments.all(),
@@ -185,6 +193,29 @@ def ticket_detail(request, pk):
         "can_reopen": is_author and ticket.status == Status.RESOLVED,
     }
     return render(request, "tickets/ticket_detail.html", context)
+
+
+@login_required
+@require_POST
+def ticket_comment(request, pk):
+    ticket = get_ticket_or_403(request.user, pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    form = CommentForm(request.POST)
+    if form.is_valid():
+        comment = form.save(commit=False)
+        comment.ticket = ticket
+        comment.author = request.user
+        comment.save()
+        if is_ajax:
+            html = render_to_string("tickets/_comment.html", {"c": comment}, request=request)
+            return JsonResponse({"ok": True, "html": html})
+        return redirect("ticket_detail", pk=ticket.pk)
+
+    error = form.errors["text"][0] if "text" in form.errors else "Проверьте текст комментария."
+    if is_ajax:
+        return JsonResponse({"ok": False, "error": error}, status=400)
+    messages.error(request, error)
+    return redirect("ticket_detail", pk=ticket.pk)
 
 
 # ---------- действия над заявкой (только POST) ----------

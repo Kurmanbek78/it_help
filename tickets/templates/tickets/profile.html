@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Профиль{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Профиль</h1>
+
+  <div class="panel">
+    <dl class="meta">
+      <dt>Логин</dt>
+      <dd>{{ user.username }}</dd>
+      <dt>Роль</dt>
+      <dd>{{ user.get_role_display }}</dd>
+      <dt>Регистрация</dt>
+      <dd>{{ user.date_joined|date:"d.m.Y H:i" }}</dd>
+      <dt>{{ tickets_label }}</dt>
+      <dd>{{ tickets_count }}</dd>
+    </dl>
+  </div>
+
+  <form class="panel" method="post">
+    <h2>Контактные данные</h2>
+    {% csrf_token %}
+    {% include "form_fields.html" %}
+    <div class="form-actions">
+      <button class="btn">Сохранить</button>
+      <a class="btn btn--ghost" href="{% url 'ticket_list' %}">К заявкам</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
