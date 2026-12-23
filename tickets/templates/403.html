@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Нет доступа{% endblock %}
+{% block content %}
+<section class="error-page">
+  <p class="error-code">403</p>
+  <h1>Нет доступа</h1>
+  <p class="lead">Эта страница или заявка вам не принадлежит. Если это ошибка, обратитесь к диспетчеру.</p>
+  <a class="btn" href="{% url 'home' %}">На главную</a>
+</section>
+{% endblock %}

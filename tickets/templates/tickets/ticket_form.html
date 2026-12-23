@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Новая заявка{% endblock %}
 {% block content %}
-<div class="medium panel">
+<div class="narrow">
+  <a class="crumb" href="{% url 'ticket_list' %}">К списку заявок</a>
   <h1>Новая заявка</h1>
-  <p class="muted">Напишите, что сломалось и где, чтобы специалист пришёл сразу по адресу.</p>
-  <form method="post">
+  <p class="lead">Напишите, что сломалось и где, чтобы специалист пришёл сразу по адресу.</p>
+  <form class="panel" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {% include "form_fields.html" %}
     <div class="form-actions">
       <button class="btn">Создать заявку</button>
-      <a href="{% url 'ticket_list' %}">Отмена</a>
+      <a class="btn btn--ghost" href="{% url 'ticket_list' %}">Отмена</a>
     </div>
   </form>
 </div>

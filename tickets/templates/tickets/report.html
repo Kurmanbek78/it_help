@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load ticket_extras %}
+{% block title %}Отчёт{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Отчёт по заявкам</h1>
+  <a class="btn btn--ghost" href="{% url 'ticket_list' %}">К списку заявок</a>
+</div>
+
+<div class="panel stats">
+  <div class="stat">
+    <p class="stat__label">Открытые заявки</p>
+    <p class="stat__value">{{ open_count }}</p>
+  </div>
+  <div class="stat">
+    <p class="stat__label">Решённые заявки</p>
+    <p class="stat__value">{{ resolved_count }}</p>
+  </div>
+  <div class="stat">
+    <p class="stat__label">Среднее время до решения</p>
+    <p class="stat__value">{{ average|duration }}</p>
+  </div>
+</div>
+
+<p class="muted" style="margin-top:16px">
+  {% if not resolved_count %}
+    Решённых заявок пока нет, среднее время считать не из чего.
+  {% else %}
+    Время считается от создания заявки до последнего решения. Нерешённые заявки в расчёт не входят.
+  {% endif %}
+</p>
+{% endblock %}

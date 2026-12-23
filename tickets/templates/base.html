@@ -4,47 +4,65 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Главная{% endblock %} · IT-помощь колледжа</title>
+  <title>{% block title %}Главная{% endblock %} · FixDesk</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap">
-    <a class="brand" href="{% url 'home' %}">IT-помощь</a>
-    <div class="nav">
+<a class="skip" href="#main">К содержимому</a>
+
+<div class="shell{% if not user.is_authenticated %} shell--public{% endif %}">
+  <header class="side">
+    <a class="brand" href="{% url 'home' %}"><span class="brand__mark">FD</span>FixDesk</a>
+
+    <nav class="menu" aria-label="Основное меню">
+    {% with name=request.resolver_match.url_name %}
       {% if user.is_authenticated %}
-        <a class="btn btn--ghost btn--small" href="{% url 'ticket_list' %}">Заявки</a>
-        <a class="btn btn--small" href="{% url 'ticket_create' %}">Создать заявку</a>
-        <span class="who"><strong>{{ user.username }}</strong>, {{ user.get_role_display }}</span>
-        <form method="post" action="{% url 'logout' %}">
-          {% csrf_token %}
-          <button class="btn btn--ghost btn--small">Выйти</button>
-        </form>
+        {% if user.role == 'applicant' %}
+          <a class="menu__link menu__cta" href="{% url 'ticket_create' %}">Новая заявка</a>
+          <a class="menu__link{% if name == 'ticket_list' or name == 'ticket_detail' %} is-active{% endif %}" href="{% url 'ticket_list' %}">Мои заявки</a>
+        {% elif user.role == 'executor' %}
+          <a class="menu__link{% if name == 'ticket_list' or name == 'ticket_detail' %} is-active{% endif %}" href="{% url 'ticket_list' %}">Мои задачи</a>
+        {% else %}
+          <a class="menu__link{% if name == 'ticket_list' and request.GET.status == 'new' %} is-active{% endif %}" href="{% url 'ticket_list' %}?status=new">Очередь</a>
+          <a class="menu__link{% if name == 'ticket_list' and request.GET.status != 'new' or name == 'ticket_detail' %} is-active{% endif %}" href="{% url 'ticket_list' %}">Все заявки</a>
+          <a class="menu__link{% if name == 'report' %} is-active{% endif %}" href="{% url 'report' %}">Отчёт</a>
+        {% endif %}
+        {% if user.is_superuser %}
+          <a class="menu__link" href="{% url 'admin:index' %}">Справочники</a>
+        {% endif %}
       {% else %}
-        <a class="btn btn--ghost btn--small" href="{% url 'login' %}">Войти</a>
-        <a class="btn btn--small" href="{% url 'register' %}">Регистрация</a>
+        <a class="menu__link" href="{% url 'login' %}">Войти</a>
+        <a class="menu__link menu__cta" href="{% url 'register' %}">Регистрация</a>
       {% endif %}
+    {% endwith %}
+    </nav>
+
+    {% if user.is_authenticated %}
+    <div class="account">
+      <p class="account__name"><strong>{{ user.username }}</strong><span>{{ user.get_role_display }}</span></p>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button class="link-btn">Выйти</button>
+      </form>
     </div>
-  </div>
-</header>
+    {% endif %}
+  </header>
 
-<main>
-  <div class="wrap">
-    {% for m in messages %}
-      <div class="msg msg--{{ m.tags }}">{{ m }}</div>
-    {% endfor %}
-    {% block content %}{% endblock %}
+  <div class="content">
+    <main id="main" class="page">
+      {% for m in messages %}
+        <div class="msg msg--{{ m.tags }}" role="status">{{ m }}</div>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </main>
+    {% get_current_timezone as current_tz %}
+    <footer class="foot muted">Время указано по часовому поясу {{ current_tz }} (UTC{% now "O" %}).</footer>
   </div>
-</main>
-
-{% get_current_timezone as current_tz %}
-<footer class="wrap muted" style="width:100%;padding-top:0;padding-bottom:24px;font-size:.85rem">
-  Время указано по часовому поясу {{ current_tz }} (UTC{% now "O" %}).
-</footer>
+</div>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

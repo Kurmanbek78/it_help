@@ -1,53 +1,146 @@
 {% extends "base.html" %}
-{% block title %}Заявка #{{ ticket.pk }}{% endblock %}
+{% block title %}Заявка №{{ ticket.pk }}{% endblock %}
 {% block content %}
-<a class="crumb" href="{% url 'ticket_list' %}">← К списку</a>
+<a class="crumb" href="{% url 'ticket_list' %}">К списку заявок</a>
 
 <div class="ticket-head">
-  <span class="num muted">#{{ ticket.pk }}</span>
+  <p class="ticket-head__no">№{{ ticket.pk }}</p>
   <h1>{{ ticket.title }}</h1>
+  {% if ticket.status == 'rejected' %}
+    <span class="pill pill--rejected">Заявка отклонена</span>
+  {% endif %}
 </div>
 
-<ol class="tracker tracker--{{ ticket.status }}" aria-label="Этапы заявки">
-  <li class="{% if ticket.status == 'new' %}is-current{% else %}is-done{% endif %}">
-    <span class="step">1</span><span class="step-label">Новая</span>
-  </li>
-  <li class="{% if ticket.status == 'in_progress' %}is-current{% elif ticket.status == 'resolved' %}is-done{% endif %}">
-    <span class="step">2</span><span class="step-label">В работе</span>
-  </li>
-  <li class="{% if ticket.status == 'resolved' %}is-done{% endif %}">
-    <span class="step">3</span><span class="step-label">Решена</span>
-  </li>
+{% if ticket.status != 'rejected' %}
+<ol class="progress" aria-label="Этапы заявки">
+  <li class="{% if ticket.status == 'new' %}is-current{% else %}is-done{% endif %}">Новая</li>
+  <li class="{% if ticket.status == 'assigned' %}is-current{% elif ticket.status == 'in_progress' or ticket.status == 'resolved' or ticket.status == 'closed' %}is-done{% endif %}">Назначена</li>
+  <li class="{% if ticket.status == 'in_progress' %}is-current{% elif ticket.status == 'resolved' or ticket.status == 'closed' %}is-done{% endif %}">В работе</li>
+  <li class="{% if ticket.status == 'resolved' %}is-current{% elif ticket.status == 'closed' %}is-done{% endif %}">Решена</li>
+  <li class="{% if ticket.status == 'closed' %}is-done{% endif %}">Закрыта</li>
 </ol>
+{% endif %}
 
 <div class="detail">
-  <aside class="detail__aside panel">
-    <dl class="meta">
-      <dt>Срочность</dt>
-      <dd><span class="prio prio--{{ ticket.priority }}">{{ ticket.get_priority_display }}</span></dd>
-      <dt>Кабинет</dt>
-      <dd>{{ ticket.room }}</dd>
-      <dt>Автор</dt>
-      <dd>{{ ticket.author.username }}</dd>
-      <dt>Исполнитель</dt>
-      <dd>{{ ticket.assignee.username|default:"не назначен" }}</dd>
-      <dt>Создана</dt>
-      <dd>{{ ticket.created_at|date:"d.m.Y H:i" }}</dd>
-    </dl>
-    {% if user.role == "staff" and ticket.status != "resolved" %}
-    <form class="action" method="post" action="{% url 'ticket_status' ticket.pk %}">
-      {% csrf_token %}
-      {% if ticket.status == "new" %}
-        <button class="btn btn--wide" name="status" value="in_progress">Взять в работу</button>
-      {% else %}
-        <button class="btn btn--wide btn--done" name="status" value="resolved">Отметить решённой</button>
+  <aside class="detail__aside">
+    {% if can_assign or can_start or can_resolve or can_confirm or can_reopen or can_reject %}
+    <div class="panel">
+      {% if can_assign %}
+      <form class="action" method="post" action="{% url 'ticket_assign' ticket.pk %}">
+        {% csrf_token %}
+        <h3>Назначить исполнителя</h3>
+        <label for="{{ assign_form.assignee.id_for_label }}">Исполнитель</label>
+        {{ assign_form.assignee }}
+        <label for="{{ assign_form.priority.id_for_label }}">Приоритет</label>
+        {{ assign_form.priority }}
+        <button class="btn btn--wide">Назначить</button>
+      </form>
       {% endif %}
-    </form>
+
+      {% if can_start %}
+      <form class="action" method="post" action="{% url 'ticket_start' ticket.pk %}">
+        {% csrf_token %}
+        <h3>Эта заявка назначена вам</h3>
+        <button class="btn btn--wide">Взять в работу</button>
+      </form>
+      {% endif %}
+
+      {% if can_resolve %}
+      <form class="action" method="post" action="{% url 'ticket_resolve' ticket.pk %}">
+        {% csrf_token %}
+        <h3>Ремонт закончен?</h3>
+        <label for="resolve-note">Что сделано</label>
+        <textarea id="resolve-note" name="note" rows="3" required></textarea>
+        <button class="btn btn--wide btn--done">Отметить решённой</button>
+      </form>
+      {% endif %}
+
+      {% if can_confirm %}
+      <form class="action" method="post" action="{% url 'ticket_confirm' ticket.pk %}">
+        {% csrf_token %}
+        <h3>Проблема решена?</h3>
+        <button class="btn btn--wide btn--done">Подтвердить решение</button>
+      </form>
+      {% endif %}
+
+      {% if can_reopen %}
+      <details class="action">
+        <summary class="btn btn--ghost btn--wide">Вернуть в работу</summary>
+        <form method="post" action="{% url 'ticket_reopen' ticket.pk %}">
+          {% csrf_token %}
+          <label for="reopen-note">Что не так</label>
+          <textarea id="reopen-note" name="note" rows="3" required></textarea>
+          <button class="btn btn--wide">Вернуть в работу</button>
+        </form>
+      </details>
+      {% endif %}
+
+      {% if can_reject %}
+      <details class="action">
+        <summary class="btn btn--ghost btn--wide">Отклонить</summary>
+        <form method="post" action="{% url 'ticket_reject' ticket.pk %}">
+          {% csrf_token %}
+          <label for="reject-note">Причина отказа</label>
+          <textarea id="reject-note" name="note" rows="3" required></textarea>
+          <button class="btn btn--wide">Отклонить заявку</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
     {% endif %}
+
+    <div class="panel">
+      <dl class="meta">
+        <dt>Статус</dt>
+        <dd><span class="pill pill--{{ ticket.status }}">{{ ticket.get_status_display }}</span></dd>
+        <dt>Приоритет</dt>
+        <dd><span class="prio prio--{{ ticket.priority }}">{{ ticket.get_priority_display }}</span></dd>
+        <dt>Кабинет</dt>
+        <dd>{{ ticket.location }}</dd>
+        <dt>Категория</dt>
+        <dd>{{ ticket.category.name }}</dd>
+        <dt>Автор</dt>
+        <dd>{{ ticket.author.username }}</dd>
+        <dt>Исполнитель</dt>
+        <dd>{{ ticket.assignee.username|default:"не назначен" }}</dd>
+        <dt>Создана</dt>
+        <dd>{{ ticket.created_at|date:"d.m.Y H:i" }}</dd>
+        {% if ticket.resolved_at %}
+          <dt>Решена</dt>
+          <dd>{{ ticket.resolved_at|date:"d.m.Y H:i" }}</dd>
+        {% endif %}
+      </dl>
+    </div>
   </aside>
 
   <div class="detail__main">
-    <div class="panel">{{ ticket.description|linebreaks }}</div>
+    <div class="panel description">{{ ticket.description|linebreaks }}</div>
+
+    {% if attachments %}
+    <section class="thread">
+      <h2>Фото</h2>
+      <div class="gallery">
+        {% for a in attachments %}
+          <a href="{% url 'attachment_file' a.pk %}" target="_blank" rel="noopener">
+            <img src="{% url 'attachment_file' a.pk %}" alt="Фото к заявке" loading="lazy">
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="thread">
+      <h2>История</h2>
+      <ul class="history">
+        {% for h in history %}
+          <li>
+            <strong>{% if h.old_status %}{{ h.get_old_status_display }} → {% endif %}{{ h.get_new_status_display }}</strong>
+            <time class="muted">{{ h.actor.username }}, {{ h.created_at|date:"d.m.Y H:i" }}</time>
+            {% if h.note %}<p>{{ h.note }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
 
     <section class="thread">
       <h2>Комментарии</h2>
@@ -92,7 +185,9 @@
       if (data.ok) {
         const empty = document.getElementById("no-comments");
         if (empty) empty.remove();
-        document.getElementById("comments").insertAdjacentHTML("beforeend", data.html);
+        const list = document.getElementById("comments");
+        list.insertAdjacentHTML("beforeend", data.html);
+        list.lastElementChild.classList.add("comment--new");
         form.reset();
       } else {
         errorBox.textContent = data.error;

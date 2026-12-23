@@ -1,35 +1,76 @@
 {% extends "base.html" %}
+{% block title %}Главная{% endblock %}
 {% block content %}
-<section class="intro">
-  <h1>Сломалась техника в колледже? Сообщите нам</h1>
-  <p class="lead">Проектор, принтер, интернет или компьютер в кабинете. Опишите проблему, и IT-специалист возьмёт заявку в работу.</p>
-  <div class="actions">
-    {% if user.is_authenticated %}
-      <a class="btn" href="{% url 'ticket_create' %}">Создать заявку</a>
-      <a class="btn btn--ghost" href="{% url 'ticket_list' %}">{% if user.role == "staff" %}Очередь заявок{% else %}Мои заявки{% endif %}</a>
+{% if user.is_authenticated %}
+  <section class="welcome">
+    <h1>Здравствуйте, {{ user.username }}</h1>
+    {% if user.role == "applicant" %}
+      <p>Что-то сломалось в колледже? Опишите проблему, и специалист возьмёт её в работу.</p>
+      <div class="form-actions">
+        <a class="btn btn--accent" href="{% url 'ticket_create' %}">Новая заявка</a>
+        <a class="btn btn--ghost" href="{% url 'ticket_list' %}">Мои заявки</a>
+      </div>
+    {% elif user.role == "executor" %}
+      <p>Здесь ваши задачи: заявки, которые назначил диспетчер.</p>
+      <div class="form-actions">
+        <a class="btn" href="{% url 'ticket_list' %}">Мои задачи</a>
+      </div>
     {% else %}
-      <a class="btn" href="{% url 'register' %}">Зарегистрироваться</a>
-      <a class="btn btn--ghost" href="{% url 'login' %}">Войти</a>
+      <p>Новые заявки ждут исполнителя в очереди.</p>
+      <div class="form-actions">
+        <a class="btn" href="{% url 'ticket_list' %}?status=new">Открыть очередь</a>
+        <a class="btn btn--ghost" href="{% url 'report' %}">Отчёт</a>
+      </div>
     {% endif %}
-  </div>
-</section>
+  </section>
+{% else %}
+  <section class="hero">
+    <div class="hero__text">
+      <h1>Сломался проектор, розетка или компьютер?</h1>
+      <p>Сообщите в FixDesk. Диспетчер назначит мастера, а вы увидите на странице заявки, как идёт ремонт.</p>
+      <div class="form-actions">
+        <a class="btn btn--accent" href="{% url 'register' %}">Зарегистрироваться</a>
+        <a class="btn btn--ghost" href="{% url 'login' %}">Войти</a>
+      </div>
+    </div>
 
-<h2>Как проходит заявка</h2>
-<ol class="how">
-  <li>
-    <span class="num muted">1</span>
-    <h3>Новая</h3>
-    <p>Вы описали проблему и указали кабинет. Заявка попала в очередь.</p>
-  </li>
-  <li>
-    <span class="num muted">2</span>
-    <h3>В работе</h3>
-    <p>Специалист взял заявку. Если нужны детали, он напишет в комментариях.</p>
-  </li>
-  <li>
-    <span class="num muted">3</span>
-    <h3>Решена</h3>
-    <p>Проблема устранена. История переписки остаётся на странице заявки.</p>
-  </li>
-</ol>
+    <div class="sample" aria-hidden="true">
+      <p class="sample__tag">Так выглядит заявка</p>
+      <h2>№128 Не включается проектор</h2>
+      <p class="muted">Корпус 2, каб. 12 · Проекторы и экраны</p>
+      <ol class="progress">
+        <li class="is-done">Новая</li>
+        <li class="is-done">Назначена</li>
+        <li class="is-current">В работе</li>
+        <li>Решена</li>
+        <li>Закрыта</li>
+      </ol>
+      <ul class="history">
+        <li><strong>Новая</strong><time class="muted">09:12</time><p>Заявка создана</p></li>
+        <li><strong>Назначена</strong><time class="muted">09:40</time><p>Назначен исполнитель</p></li>
+        <li><strong>В работе</strong><time class="muted">10:05</time><p>Взята в работу</p></li>
+      </ul>
+    </div>
+  </section>
+{% endif %}
+
+{% if not user.is_authenticated or user.role == "applicant" %}
+  <ol class="steps">
+    <li>
+      <b>1</b>
+      <h3>Опишите проблему</h3>
+      <p>Укажите корпус, кабинет и категорию. Можно приложить до трёх фото.</p>
+    </li>
+    <li>
+      <b>2</b>
+      <h3>Мастер берёт в работу</h3>
+      <p>Диспетчер назначает исполнителя, статус заявки виден на её странице.</p>
+    </li>
+    <li>
+      <b>3</b>
+      <h3>Подтвердите результат</h3>
+      <p>Всё починили? Закройте заявку. Нет? Верните её с объяснением.</p>
+    </li>
+  </ol>
+{% endif %}
 {% endblock %}

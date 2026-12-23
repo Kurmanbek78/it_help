@@ -1,7 +1,11 @@
-<div class="comment{% if c.author.role == 'staff' %} comment--staff{% endif %}">
-  <div class="comment__head">
-    <strong>{{ c.author.username }}</strong>{% if c.author.role == "staff" %}<span class="tag-it">IT</span>{% endif %}
-    {{ c.created_at|date:"d.m.Y H:i" }}
+<article class="comment">
+  <span class="avatar" aria-hidden="true">{{ c.author.username|first|upper }}</span>
+  <div>
+    <header>
+      <strong>{{ c.author.username }}</strong>
+      <span class="role">{{ c.author.get_role_display }}</span>
+      <time>{{ c.created_at|date:"d.m.Y H:i" }}</time>
+    </header>
+    <p>{{ c.text|linebreaksbr }}</p>
   </div>
-  <p>{{ c.text|linebreaksbr }}</p>
-</div>
+</article>

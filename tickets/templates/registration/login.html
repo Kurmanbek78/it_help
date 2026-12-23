@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Вход{% endblock %}
 {% block content %}
-<div class="narrow panel">
+<div class="narrow">
   <h1>Вход</h1>
-  <form method="post">
+  <form class="panel" method="post">
     {% csrf_token %}
     {% include "form_fields.html" %}
-    <button class="btn btn--wide">Войти</button>
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="form-actions">
+      <button class="btn">Войти</button>
+      <a class="btn btn--ghost" href="{% url 'register' %}">Регистрация</a>
+    </div>
   </form>
-  <p class="alt">Нет аккаунта? <a href="{% url 'register' %}">Регистрация</a></p>
 </div>
 {% endblock %}

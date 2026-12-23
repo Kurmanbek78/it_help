@@ -1,60 +1,123 @@
 {% extends "base.html" %}
-{% block title %}{% if user.role == "staff" %}Очередь заявок{% else %}Мои заявки{% endif %}{% endblock %}
+{% load ticket_extras %}
+{% block title %}{% if user.role == "applicant" %}Мои заявки{% elif user.role == "executor" %}Мои задачи{% else %}Заявки{% endif %}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <h1>{% if user.role == "staff" %}Очередь заявок{% else %}Мои заявки{% endif %}</h1>
-  <a class="btn" href="{% url 'ticket_create' %}">Создать заявку</a>
+  <h1>{% if user.role == "applicant" %}Мои заявки{% elif user.role == "executor" %}Мои задачи{% else %}Заявки{% endif %}</h1>
+  {% if user.role == "applicant" %}
+    <a class="btn btn--accent" href="{% url 'ticket_create' %}">Новая заявка</a>
+  {% endif %}
 </div>
 
 <form class="filters" method="get">
-  <input name="q" value="{{ q }}" placeholder="Поиск по теме" aria-label="Поиск по теме">
-  <select name="status" aria-label="Статус">
-    <option value="">Все статусы</option>
-    {% for value, label in statuses %}
-      <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
-    {% endfor %}
-  </select>
-  <button class="btn btn--ghost">Найти</button>
+  <div class="field">
+    <label for="f-q">Номер или текст</label>
+    <input id="f-q" type="search" name="q" value="{{ q }}">
+  </div>
+  <div class="field">
+    <label for="f-status">Статус</label>
+    <select id="f-status" name="status">
+      <option value="">Все</option>
+      {% for value, label in statuses %}
+        <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-priority">Приоритет</label>
+    <select id="f-priority" name="priority">
+      <option value="">Любой</option>
+      {% for value, label in priorities %}
+        <option value="{{ value }}"{% if value == priority %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-location">Кабинет</label>
+    <select id="f-location" name="location">
+      <option value="">Все</option>
+      {% for l in locations %}
+        <option value="{{ l.pk }}"{% if l.pk|stringformat:"s" == location %} selected{% endif %}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-category">Категория</label>
+    <select id="f-category" name="category">
+      <option value="">Все</option>
+      {% for c in categories %}
+        <option value="{{ c.pk }}"{% if c.pk|stringformat:"s" == category %} selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% if user.role == "dispatcher" or user.role == "admin" %}
+  <div class="field">
+    <label for="f-assignee">Исполнитель</label>
+    <select id="f-assignee" name="assignee">
+      <option value="">Все</option>
+      {% for e in executors %}
+        <option value="{{ e.pk }}"{% if e.pk|stringformat:"s" == assignee %} selected{% endif %}>{{ e.username }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="filters__actions">
+    <button class="btn">Применить</button>
+    {% if q or status or priority or location or category or assignee %}
+      <a class="btn btn--ghost" href="{% url 'ticket_list' %}">Сбросить</a>
+    {% endif %}
+  </div>
 </form>
 
 {% if page.object_list %}
-<div class="queue">
-  {% for t in page %}
-  <a class="ticket ticket--{{ t.status }}" href="{% url 'ticket_detail' t.pk %}">
-    <span class="num muted">#{{ t.pk }}</span>
-    <span class="ticket__title">{{ t.title }}</span>
-    <span class="pill pill--{{ t.status }}">{{ t.get_status_display }}</span>
-    <span class="ticket__meta">
-      <span>Кабинет {{ t.room }}</span>
-      <span class="prio prio--{{ t.priority }}">{{ t.get_priority_display }} срочность</span>
-      <span>{{ t.created_at|date:"d.m.Y H:i" }}</span>
-      {% if user.role == "staff" %}<span>автор: {{ t.author.username }}</span>{% endif %}
-    </span>
-  </a>
-  {% endfor %}
-</div>
+  <p class="count">Найдено: <strong>{{ page.paginator.count }}</strong></p>
+  <div class="queue">
+    <div class="queue__head" aria-hidden="true">
+      <span>№</span><span>Заявка</span><span>Кабинет</span><span>Статус</span><span>Приоритет</span><span>Исполнитель</span><span>Создана</span>
+    </div>
+    {% for t in page %}
+    <a class="ticket ticket--{{ t.status }}" href="{% url 'ticket_detail' t.pk %}">
+      <span class="t-num">№{{ t.pk }}</span>
+      <span class="t-title">
+        <strong>{{ t.title }}</strong>
+        <small>{{ t.category.name }}{% if user.role != "applicant" %} · {{ t.author.username }}{% endif %}</small>
+      </span>
+      <span class="t-loc">{{ t.location }}</span>
+      <span class="t-status"><span class="pill pill--{{ t.status }}">{{ t.get_status_display }}</span></span>
+      <span class="t-prio"><span class="prio prio--{{ t.priority }}">{{ t.get_priority_display }}</span></span>
+      {% if t.assignee %}
+        <span class="t-who"><span class="lbl">Исполнитель: </span>{{ t.assignee.username }}</span>
+      {% else %}
+        <span class="t-who is-empty">не назначен</span>
+      {% endif %}
+      <span class="t-date">{{ t.created_at|date:"d.m.Y" }}</span>
+    </a>
+    {% endfor %}
+  </div>
 {% else %}
-<div class="queue empty">
-  {% if q or status %}
-    <p>Ничего не найдено. Измените запрос или выберите другой статус.</p>
-    <a class="btn btn--ghost" href="{% url 'ticket_list' %}">Сбросить фильтры</a>
-  {% elif user.role == "staff" %}
-    <p>Очередь пуста: новых заявок нет.</p>
-  {% else %}
-    <p>У вас пока нет заявок. Опишите проблему, и специалист возьмёт её в работу.</p>
-    <a class="btn" href="{% url 'ticket_create' %}">Создать заявку</a>
-  {% endif %}
-</div>
+  <div class="queue empty">
+    {% if q or status or priority or location or category or assignee %}
+      <p>Ничего не найдено. Измените запрос или фильтры.</p>
+      <a class="btn btn--ghost" href="{% url 'ticket_list' %}">Сбросить фильтры</a>
+    {% elif user.role == "applicant" %}
+      <p>У вас пока нет заявок. Опишите проблему, и специалист возьмёт её в работу.</p>
+      <a class="btn btn--accent" href="{% url 'ticket_create' %}">Новая заявка</a>
+    {% elif user.role == "executor" %}
+      <p>Вам пока не назначено ни одной заявки.</p>
+    {% else %}
+      <p>Заявок пока нет.</p>
+    {% endif %}
+  </div>
 {% endif %}
 
 {% if page.has_other_pages %}
 <nav class="pager" aria-label="Страницы">
   {% if page.has_previous %}
-    <a class="btn btn--ghost btn--small" href="?page={{ page.previous_page_number }}&q={{ q }}&status={{ status }}">Назад</a>
+    <a class="btn btn--ghost btn--small" href="{% page_url page.previous_page_number %}">Назад</a>
   {% endif %}
-  <span class="muted">Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+  <p class="muted">Страница {{ page.number }} из {{ page.paginator.num_pages }}</p>
   {% if page.has_next %}
-    <a class="btn btn--ghost btn--small" href="?page={{ page.next_page_number }}&q={{ q }}&status={{ status }}">Вперёд</a>
+    <a class="btn btn--ghost btn--small" href="{% page_url page.next_page_number %}">Вперёд</a>
   {% endif %}
 </nav>
 {% endif %}
