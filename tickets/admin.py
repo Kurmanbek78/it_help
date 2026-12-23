@@ -53,7 +53,7 @@ class TicketAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "location", "category", "status", "priority", "author", "assignee", "created_at", "resolved_at")
     list_filter = ("status", "priority", "category", "location")
     search_fields = ("title", "description", "author__username", "assignee__username")
-    readonly_fields = ("created_at", "updated_at", "resolved_at")
+    readonly_fields = ("status", "created_at", "updated_at", "resolved_at")
     inlines = [AttachmentInline, TicketHistoryInline]
 
 
