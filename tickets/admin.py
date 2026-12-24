@@ -7,6 +7,7 @@ from .models import Attachment, Category, Comment, Location, Ticket, TicketHisto
 class AttachmentInline(admin.TabularInline):
     model = Attachment
     extra = 0
+    max_num = 3
     readonly_fields = ("created_at",)
 
 
@@ -53,8 +54,11 @@ class TicketAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "location", "category", "status", "priority", "author", "assignee", "created_at", "resolved_at")
     list_filter = ("status", "priority", "category", "location")
     search_fields = ("title", "description", "author__username", "assignee__username")
-    readonly_fields = ("status", "created_at", "updated_at", "resolved_at")
+    readonly_fields = ("status", "priority", "author", "assignee", "created_at", "updated_at", "resolved_at")
     inlines = [AttachmentInline, TicketHistoryInline]
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(Attachment)
@@ -63,6 +67,9 @@ class AttachmentAdmin(admin.ModelAdmin):
     list_filter = ("created_at",)
     search_fields = ("ticket__title",)
     readonly_fields = ("created_at",)
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(Comment)

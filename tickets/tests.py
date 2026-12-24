@@ -396,16 +396,54 @@ class FixDeskTests(TestCase):
     # ---------- 10. Админка: status, resolved_at и история read-only ----------
 
     def test_admin_readonly_fields_and_history_permissions(self):
-        ticket_admin = admin.site._registry[Ticket]
-        self.assertIn("status", ticket_admin.readonly_fields)
-        self.assertIn("resolved_at", ticket_admin.readonly_fields)
-
-        history_admin = admin.site._registry[TicketHistory]
         request = RequestFactory().get("/admin/")
         request.user = self.admin_user
+
+        ticket_admin = admin.site._registry[Ticket]
+        for field in ("status", "priority", "author", "assignee", "resolved_at"):
+            self.assertIn(field, ticket_admin.readonly_fields)
+        self.assertFalse(ticket_admin.has_add_permission(request))
+
+        attachment_inlines = [
+            inline for inline in ticket_admin.inlines if inline.model is Attachment
+        ]
+        self.assertEqual(len(attachment_inlines), 1)
+        self.assertEqual(attachment_inlines[0].max_num, 3)
+
+        attachment_admin = admin.site._registry[Attachment]
+        self.assertFalse(attachment_admin.has_add_permission(request))
+
+        history_admin = admin.site._registry[TicketHistory]
         self.assertFalse(history_admin.has_add_permission(request))
         self.assertFalse(history_admin.has_change_permission(request))
         self.assertFalse(history_admin.has_delete_permission(request))
+
+    def test_admin_add_ticket_and_attachment_forbidden_via_http(self):
+        self.login("admin1")
+        self.assertEqual(self.client.get(reverse("admin:tickets_ticket_add")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("admin:tickets_attachment_add")).status_code, 403)
+
+    def test_search_and_filters_ignore_non_decimal_unicode_digits(self):
+        self.login("dispatcher1")
+        # "²" (\u00b2): isdigit() == True, но isdecimal() == False — раньше падало с ValueError
+        for params in (
+            {"location": "²"},
+            {"category": "²"},
+            {"assignee": "²"},
+            {"q": "²"},
+            {"q": "#²"},
+            {"q": "№²"},
+        ):
+            resp = self.client.get(reverse("ticket_list"), params)
+            self.assertEqual(resp.status_code, 200)
+
+        # Обычные десятичные фильтры продолжают работать
+        resp_ok = self.client.get(
+            reverse("ticket_list"),
+            {"location": str(self.location.pk), "category": str(self.category.pk), "q": f"#{self.ticket.pk}"},
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertContains(resp_ok, "Проектор")
 
     # ---------- 11. seed_demo ----------
 

@@ -120,16 +120,16 @@ def ticket_list(request):
         tickets = tickets.filter(status=status)
     if priority in Ticket.Priority.values:
         tickets = tickets.filter(priority=priority)
-    if location.isdigit():
+    if location.isdecimal():
         tickets = tickets.filter(location_id=location)
-    if category.isdigit():
+    if category.isdecimal():
         tickets = tickets.filter(category_id=category)
-    if assignee.isdigit():
+    if assignee.isdecimal():
         tickets = tickets.filter(assignee_id=assignee)
     if q:
         condition = Q(search_text__contains=q.casefold())
         num = q.lstrip("#№").strip()
-        if num.isdigit():
+        if num.isdecimal():
             condition |= Q(pk=int(num))
         tickets = tickets.filter(condition)
 
